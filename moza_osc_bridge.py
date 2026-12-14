@@ -234,7 +234,7 @@ JOY_POV_CENTERED = 0xFFFF
 AXIS_CAPS_BITS = (0, 0, 1, 2, 4, 8)  # JOYCAPS_HASZ / HASR / HASU / HASV (X and Y always exist)
 MOZA_VENDOR_ID = 0x346E
 LOGITECH_VENDOR_ID = 0x046D
-APP_VERSION = "1.6.1"          # keep in step with Installer/LegendaryCard-Bridge.iss
+APP_VERSION = "1.6.2"          # keep in step with Installer/LegendaryCard-Bridge.iss
 OEM_NAME_KEY = r"System\CurrentControlSet\Control\MediaProperties\PrivateProperties\Joystick\OEM"
 
 RETRY_S = 2.0            # how often to look again for a missing controller
@@ -1498,6 +1498,11 @@ class FfbUnavailable(FfbError):
 def load_sdl2():
     """Import pysdl2 (with its bundled SDL2.dll) or raise FfbUnavailable."""
     import warnings
+    own = os.path.join(getattr(sys, "_MEIPASS", ""), "sdl2dll", "dll")
+    if getattr(sys, "frozen", False) and os.path.isdir(own):
+        # started by the Restart button of 1.6.0 / 1.6.1, the app got the old program's folder, which is gone: no SDL,
+        # so no force feedback and no buttons above 32 (rotary knobs)
+        os.environ["PYSDL2_DLL_PATH"] = own
     try:
         with warnings.catch_warnings():   # pysdl2 warns which SDL2.dll it uses - fine
             warnings.simplefilter("ignore")

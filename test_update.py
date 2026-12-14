@@ -93,6 +93,13 @@ def main():
     up, exe = run()
     check("no internet: nothing happens (%s)" % up.text[:60], not up.ready)
     bu.SCHEME, bu.HOSTS = "https", real_hosts
+    started = []
+    popen, bu.subprocess.Popen = bu.subprocess.Popen, lambda args, env, **k: started.append(env)
+    os.environ["PYSDL2_DLL_PATH"] = os.environ["_PYI_TEST"] = "folder of the old program"
+    bu.Updater("1.6.1", exe, "").restart()
+    bu.subprocess.Popen = popen
+    del os.environ["PYSDL2_DLL_PATH"], os.environ["_PYI_TEST"]
+    check("the restarted app gets nothing from the old program's folder", started and "old program" not in "".join(started[0].values()))
     check("only GitHub over https", bu.allowed("https://api.github.com/x") and bu.allowed("https://a.githubusercontent.com/")
           and not any(map(bu.allowed, ("http://github.com/x", "https://github.com.evil.com/", "https://evilgithubusercontent.com/",
                                        "https://example.com/", "file:///c:/x"))))

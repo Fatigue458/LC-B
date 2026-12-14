@@ -193,6 +193,7 @@ class Updater:
 
     def restart(self):
         """Start the program again (after install, as the very last thing)."""
-        env = {k: v for k, v in os.environ.items() if not k.startswith("_PYI") and k != "_MEIPASS2"}
+        # nothing that points into this program's own unpacked folder: it is deleted when this program ends
+        env = {k: v for k, v in os.environ.items() if not k.startswith("_PYI") and k not in ("_MEIPASS2", "PYSDL2_DLL_PATH")}
         env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"  # the new program must unpack its own files
         subprocess.Popen([str(self.exe)] + sys.argv[1:], env=env, cwd=str(self.exe.parent), close_fds=True)
