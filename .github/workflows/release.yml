@@ -1,0 +1,48 @@
+# Builds the app and its installer and publishes them when a version tag is pushed:  v1.6.0, or v1.7.0-test for a test release.
+# The app only updates itself to full releases.
+name: release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: The tag must match the version in the app
+        run: |
+          $app = [regex]::Match((Get-Content moza_osc_bridge.py -Raw), 'APP_VERSION = "([^"]+)"').Groups[1].Value
+          if ("v" + $app.Replace(" ", "-") -ne $env:GITHUB_REF_NAME) { throw "The app says $app, the tag says $env:GITHUB_REF_NAME" }
+          "APP=$app" | Out-File $env:GITHUB_ENV -Append
+      - run: pip install pyinstaller==6.22.3 pyinstaller-hooks-contrib==2026.10 PySDL2==0.9.17 pysdl2-dll==2.32.10
+      - name: Tests
+        run: |
+          python moza_osc_bridge.py --selftest
+          if ($LASTEXITCODE) { exit 1 }
+          python test_update.py
+          if ($LASTEXITCODE) { exit 1 }
+      - name: App
+        run: |
+          python -m PyInstaller --noconfirm --onefile --windowed --name LegendaryCard-Bridge --distpath . --workpath .build/work --specpath .build --icon "$PWD/LegendaryCard-Bridge.ico" --collect-all sdl2dll --hidden-import sdl2 --hidden-import sdl2.ext moza_bridge_app.py
+          if ($LASTEXITCODE) { exit 1 }
+      - name: Installer
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          & $iscc "/DAppVersion=$($env:APP.Replace(' ', '-'))" Installer\LegendaryCard-Bridge.iss
+          if ($LASTEXITCODE) { exit 1 }
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $extra = @(if ($env:GITHUB_REF_NAME.Contains("-")) { "--prerelease" })
+          gh release create $env:GITHUB_REF_NAME LegendaryCard-Bridge.exe (Get-Item dist\*.exe).FullName --title "LegendaryCard - Bridge $env:APP" --notes-file CHANGES.md @extra

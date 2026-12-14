@@ -1,0 +1,13 @@
+# personal settings (wheel, buttons) never go online
+moza_bridge_config.json*
+moza_smoke_log.txt
+moza_bridge_crash.txt
+# made by the build
+*.exe
+*.exe.*
+.build/
+.venv/
+.build_venv/
+dist/
+__pycache__/
+!*.bat
