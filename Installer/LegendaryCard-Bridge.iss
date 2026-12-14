@@ -10,7 +10,7 @@
 
 #define AppName "LegendaryCard - Bridge"
 #ifndef AppVersion
-  #define AppVersion "1.6.0"
+  #define AppVersion "1.6.1"
 #endif
 #define AppExe "LegendaryCard-Bridge.exe"
 

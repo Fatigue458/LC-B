@@ -708,6 +708,7 @@ def run_app():
     cmd_rows = {}
     cmd_cap = {"stop": None, "key": None}
     per_col = (len(mb.COMMANDS) + 1) // 2
+    pitch = 33                                  # 13 rows end above the message bar
 
     def short_button(binding):
         if not binding:
@@ -781,23 +782,23 @@ def run_app():
         cmd_msg.set("%s cleared (saved)." % mb.COMMAND_BY_KEY[key][1])
 
     for c in range(2):
-        col = ui.box(wbt, ui.SCREEN, relx=.5 * c, x=7 if c else 18, y=70, relwidth=.5, width=-25, height=24 + 36 * per_col)
+        col = ui.box(wbt, ui.SCREEN, relx=.5 * c, x=7 if c else 18, y=70, relwidth=.5, width=-25, height=24 + pitch * per_col)
         head = ui.box(col, ui.STRIP, left=ui.GOLD_EDGE, x=0, y=0, relwidth=1, height=24)
         ui.caps(head, "Function", spacing=1).place(x=13, y=3)
         ui.caps(head, "Bound button", ui.MUTED, spacing=1).place(relx=.4356, y=3)
         ui.caps(head, "Actions", ui.MUTED, spacing=1).place(relx=1, x=-5, y=3, anchor="ne")
         for i, (key, label, _number, _repeat) in enumerate(mb.COMMANDS[c * per_col:(c + 1) * per_col]):
-            row = ui.box(col, ui.STAT, left=ui.STAT, x=0, y=26 + 36 * i, relwidth=1, height=34)
+            row = ui.box(col, ui.STAT, left=ui.STAT, x=0, y=26 + pitch * i, relwidth=1, height=pitch - 2)
             name = ui.label(row, label, anchor="w")
-            name.place(x=13, y=8, relwidth=.4356, width=-15, height=18)
+            name.place(x=13, y=6, relwidth=.4356, width=-15, height=18)
             cmd_desc[key] = tk.StringVar()
             value = ui.label(row, cmd_desc[key], ui.font("mono", 12), ui.MUTED, anchor="w")
-            value.place(relx=.4356, y=8, relwidth=.5644, width=-118, height=18)
+            value.place(relx=.4356, y=6, relwidth=.5644, width=-118, height=18)
             b = ui.Button(row, "Set", lambda k=key: start_cmd(k), "small")
-            b.place(relx=1, x=-113, y=5, width=48, height=24)
+            b.place(relx=1, x=-113, y=3, width=48, height=24)
             cmd_set[key] = b
             b2 = ui.Button(row, "Clear", lambda k=key: clear_cmd(k), "small")
-            b2.place(relx=1, x=-59, y=5, width=54, height=24)
+            b2.place(relx=1, x=-59, y=3, width=54, height=24)
             cmd_rows[key] = (row, name, value, (b, b2))
     cmd_bar = ui.box(wbt, ui.STRIP, left=ui.GREY_EDGE, border=ui.STRIP, x=18, y=534, relwidth=1, width=-36, height=40)
     cmd_cancel = ui.Button(cmd_bar, "Cancel", lambda: cmd_cap["stop"] and cmd_cap["stop"].set())

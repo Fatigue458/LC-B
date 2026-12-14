@@ -1,7 +1,6 @@
-**1.6.0**
+**1.6.1**
 
-- **Tyre weight** (new slider): the rim is heavy to turn when the car is parked or crawling, and quick steering movements feel thicker while you drive.
-- **Road grain** (new slider): fine roughness of the asphalt while the tyres roll, and a little grit when you turn the wheel parked.
-- The app keeps itself up to date from this page (switch on the Drive tab). Versions before 1.6.0 have to be updated by hand once.
+- New on the Wheel buttons tab: **ABS +** and **ABS -**. The safety car has 12 ABS positions and OFF; on the other cars + is on and - is off. They need the newest version of the world.
+- "ABS on / off" and your saved buttons work as before.
 
-Both new sliders start at 50 % and are off at 0 %. Their strength is a first guess: tell us how it feels on your wheel.
+Version 1.6.0 updates itself. Older versions have to be updated by hand once: download `LegendaryCard-Bridge.exe` below.
