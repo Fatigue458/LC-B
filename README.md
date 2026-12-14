@@ -26,3 +26,7 @@ the app, or right away with the gold **Restart** button. Your settings stay. You
 - [What changed](CHANGES.md)
 
 Nothing is sent anywhere except to VRChat on your own PC and, for updates, a plain request to GitHub.
+
+## About this project
+
+This project is heavily assisted with AI: Claude (Anthropic) and Gemini (Google) helped with the code, the design and the texts.
