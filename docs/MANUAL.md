@@ -16,6 +16,8 @@ Windows SmartScreen may warn on the first start because the exe is not signed: c
 "More info", then "Run anyway". `LegendaryCard Bridge.pyw` opens the same window from the Python source.
 To rebuild the exe after code changes, run `Build LegendaryCard-Bridge.exe.bat` (it uses `.build_venv`).
 
+The app can only be open once: opening it again brings the open window to the front.
+
 **Installer for other people:** `dist\LegendaryCard-Bridge-Setup-<version>.exe` is the file to share. It
 installs per user (no admin) into `%LOCALAPPDATA%\Programs\LegendaryCard - Bridge`, with a Start menu entry,
 an optional desktop shortcut and an uninstaller in Windows' Apps list, and ships no config. To
@@ -182,13 +184,17 @@ Two more are made by the bridge itself from the car's speed, the surface and the
 
 The **Wheel buttons** tab puts car functions on buttons of your wheel: click **Set**, press the
 button. Available: everything on the car's button box (reset to pit, exit,
-sim wheel/pad, fit seat, seat up/down/forward/back), **TC long / TC lat / TC power +/-**,
+sim wheel/pad, fit seat, seat up/down/forward/back/left/right), **TC long / TC lat / TC power +/-**,
 **front ARB +/-**, **rear ARB +/-**, **brake bias +/-**, **ABS on/off**, **ABS +/-** (the
 safety car's 12 positions; on the other cars + is on and - is off), **flash headlights**
-(night only) and **pit limiter on/off** (these and ABS +/- need the world version that has them). They work while you
+(night only) and **pit limiter on/off** (these, ABS +/- and seat left/right need the world version that has them). They work while you
 sit in the car in sim-wheel mode; +/- buttons repeat every 0.4 s while held, and the car's screen
 shows the new value for 2.5 s. Setup changes go through the car's setup stand, so they are synced
 and SAVE on the stand keeps them.
+
+**Live wheel input** at the bottom of that tab shows every button you press, also without sitting in a car: its
+number, its function, or that it is still free. Its row in the list turns green, quick turns of a knob are counted
+(x3), and the last three buttons stay listed. Switches that are always on only show up when you move them.
 
 How it gets there: VRChat lets OSC press only a fixed set of inputs, so the bridge sends each
 command as a short pattern on Grab left, Grab right and Drop left: "all three" to start, then

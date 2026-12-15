@@ -14,6 +14,7 @@ always sends "everything released" and takes the force off the wheel.
 Start it with "LegendaryCard Bridge.pyw" (double-click) or:  python moza_bridge_app.py
 """
 
+import ctypes
 import os
 import queue
 import sys
@@ -22,6 +23,7 @@ import time
 import traceback
 from pathlib import Path
 
+import bridge_live
 import bridge_update
 import moza_osc_bridge as mb
 
@@ -29,6 +31,54 @@ APP_TITLE = "LegendaryCard - Bridge"
 APP_DIR = Path(sys.executable).parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
 CONFIG_PATH = APP_DIR / mb.CONFIG_NAME
 SMOKE_S = float(os.environ.get("MOZA_BRIDGE_SMOKE", "0") or 0)   # test mode: dead OSC port, no saving, auto-close
+WINDOW_TITLE = APP_TITLE + (" (test)" if SMOKE_S > 0 else "")   # a test run and the real app never see each other
+
+
+# ----------------------------------------------------------------------------- only one copy
+
+class OnlyCopy:
+    """Two open copies would both send to VRChat and overwrite each other's settings, so only one may run.
+
+    The first copy owns a named Windows mutex until it ends. start() of another one shows the open window and
+    returns False. A copy that is closing has no window with the normal title any more: then start() waits for it
+    (the Restart button starts the new version while the old one is still ending).
+    """
+
+    WAIT_S = 15.0            # a copy without a window for this long is stuck: start anyway
+
+    def __init__(self, title):
+        self.title = title
+        self.user = ctypes.WinDLL("user32")
+        self.user.FindWindowW.argtypes = [ctypes.c_wchar_p, ctypes.c_wchar_p]
+        self.user.FindWindowW.restype = ctypes.c_void_p
+        for name in ("IsIconic", "SetForegroundWindow"):
+            getattr(self.user, name).argtypes = [ctypes.c_void_p]
+        self.user.ShowWindow.argtypes = [ctypes.c_void_p, ctypes.c_int]
+        self.kernel = ctypes.WinDLL("kernel32")
+        self.kernel.CreateMutexW.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_wchar_p]
+        self.kernel.CreateMutexW.restype = ctypes.c_void_p
+        self.kernel.WaitForSingleObject.argtypes = [ctypes.c_void_p, ctypes.c_uint]
+        self.mutex = self.kernel.CreateMutexW(None, 0, "Local\\" + title)
+
+    def show_open_window(self):
+        """Bring the window of the open copy (also of versions without this check) to the front; False if none."""
+        window = self.user.FindWindowW("TkTopLevel", self.title)
+        if not window:
+            return False
+        if self.user.IsIconic(window):
+            self.user.ShowWindow(window, 9)            # SW_RESTORE
+        self.user.SetForegroundWindow(window)
+        return True
+
+    def start(self):
+        """True: this is the only copy now. Call it on the main thread, which then owns the mutex until the end."""
+        until = time.monotonic() + self.WAIT_S
+        while not self.show_open_window():
+            if not self.mutex or self.kernel.WaitForSingleObject(self.mutex, 200) in (0, 0x80):   # free / owner ended
+                return True
+            if time.monotonic() > until:
+                return True
+        return False
 
 
 # ----------------------------------------------------------------------------- output capture
@@ -114,6 +164,7 @@ class Engine:
                      "ffb_state": "", "ffb_device": "", "extras": "", "missing": [], "dz": 0.0,
                      "dz_auto": True, "cmds": 0, "held": ()}
         self.extras = None
+        self.watch = bridge_live.ButtonWatch()      # for the live view on the Wheel buttons tab
         self.thread = threading.Thread(target=self._run, name="bridge", daemon=True)
 
     def start(self):
@@ -201,7 +252,11 @@ class Engine:
                 self.extras.tick(0.0, 0.0, now)
                 self._publish(output, now)
             self._run_commands()
-            time.sleep(0.02)
+            if self.paused:
+                self.watch.clear()         # the Set button is reading the controllers itself
+            else:
+                self.watch.feed({}, now)
+            time.sleep(0.008 if self.watch.on else 0.02)
 
     def _drive(self, ids, output):
         cfg = self.config
@@ -229,6 +284,7 @@ class Engine:
                     self.extras.note_rim(cfg, ids, states, now)
                     sent = mb.send_controls(controls, output, self.extras, now, held)
                     self.snap["controls"], self.snap["sent"], self.snap["held"] = controls, sent, tuple(held)
+                self.watch.feed(states, now)
                 self._run_commands()
                 self._publish(output, now)
                 ticker.wait(self.extras.feel_step(cfg, ids))
@@ -345,6 +401,10 @@ def capture_binding(control, bindings, stop, progress):
 # ----------------------------------------------------------------------------- window
 
 def run_app():
+    only = OnlyCopy(WINDOW_TITLE)
+    if not only.start():
+        return 0
+
     import tkinter as tk
 
     import bridge_theme as ui
@@ -361,7 +421,7 @@ def run_app():
     engine = Engine(config, CONFIG_PATH)
 
     root = tk.Tk()
-    root.title(APP_TITLE)
+    root.title(WINDOW_TITLE)
     win = ui.Window(root, APP_TITLE, mb.APP_VERSION)
     footer = win.footer
     updater = bridge_update.Updater(mb.APP_VERSION, sys.executable if getattr(sys, "frozen", False) else None)
@@ -699,16 +759,16 @@ def run_app():
 
     # ---------------- Wheel buttons tab
     wbt = win.add("Wheel buttons", 164)
-    help_slab(wbt, "Put car functions on buttons of your wheel: click Set, then press the button. They work while you "
-                   "sit in the car with sim-wheel mode on. +/- settings step again every 0.4 s while held, and the "
-                   "car's screen shows the new value. Needs the world version with wheel-button support.", 12, 14, 46)
+    help_slab(wbt, "Click Set, then press a button or turn a knob. They work while you sit in the car with sim-wheel mode "
+                   "on; hold + or - to keep stepping.", 12, 10, 26)
     config.setdefault("commands", {})
     cmd_desc = {}
     cmd_set = {}
     cmd_rows = {}
     cmd_cap = {"stop": None, "key": None}
     per_col = (len(mb.COMMANDS) + 1) // 2
-    pitch = 33                                  # 13 rows end above the message bar
+    pitch = 28                                  # 14 rows end above the live view
+    pressed_rows = {}                           # key: (count, down) = pressed now, "before" = shortly before
 
     def short_button(binding):
         if not binding:
@@ -721,15 +781,51 @@ def run_app():
             bound = bool(config["commands"].get(key))
             active = cmd_cap["key"] == key
             cmd_desc[key].set("press a button..." if active else short_button(config["commands"].get(key)))
-            row, name, value, buttons = cmd_rows[key]
+            row, name, value, buttons, arrow, badge = cmd_rows[key]
             gold = bound or active
-            bg = "#4a3b1d" if active else "#352e20" if bound else ui.STAT
-            row.configure(bg=bg)
-            row.strip.configure(bg=ui.GOLD_TEXT if gold else ui.STAT)
+            mark = None if active else pressed_rows.get(key)
+            on = mark is not None and mark != "before"
+            bg = "#4a3b1d" if active else "#1b2d24" if on else "#352e20" if bound else ui.STAT
+            edge = "#3da86a" if on else ui.GOLD_EDGE if mark or active else bg
+            row.configure(bg=bg, highlightbackground=edge, highlightcolor=edge)
+            row.strip.configure(bg=ui.OK_TEXT if on else ui.GOLD_TEXT if gold else ui.STAT)
             name.configure(bg=bg, fg=ui.WHITE if gold else ui.LABEL, font=ui.font("text", 13, gold))
-            value.configure(bg=bg, fg=ui.GOLD_LIGHT if gold else ui.MUTED, font=ui.font("mono", 12, gold))
+            value.configure(bg=bg, fg=ui.OK_TEXT if on else ui.GOLD_LIGHT if gold else ui.MUTED, font=ui.font("mono", 12, gold))
+            if on:
+                arrow.configure(bg=bg)
+                arrow.place(x=8, y=5, width=10, height=16)
+                badge.configure(text="ON" if mark[0] < 2 else "x%d" % min(mark[0], 99))
+                badge.place(relx=1, x=-151, y=4, width=34, height=18)
+            else:
+                arrow.place_forget()
+                badge.place_forget()
             for b in buttons:
                 b.set_kind("small_gold" if gold else "small")
+
+    def show_presses():
+        """Once per tick while the tab is open: the live view, and the rows of the pressed buttons."""
+        where = {}
+        for key, binding in list(config["bindings"].items()) + list(config["commands"].items()):
+            if binding and "button" in binding:
+                device = mb.find_device(binding["device"], engine.watch.devices or ())
+                if device is not None:
+                    where.setdefault((device.id, binding["button"]), []).append(key)
+        labels = {"upshift": "Upshift", "downshift": "Downshift"}
+        dock.update_presses(engine.watch, {
+            at: " / ".join(labels.get(k) or mb.COMMAND_BY_KEY[k][1] for k in keys if k in labels or k in mb.COMMAND_BY_KEY)
+            for at, keys in where.items()})
+        now_on, before = dock.presses.marks(time.perf_counter())
+        rows = {}
+        for at, keys in where.items():
+            for key in keys:
+                if at in now_on:
+                    rows[key] = now_on[at]
+                elif at in before:
+                    rows[key] = "before"
+        if rows != pressed_rows:
+            pressed_rows.clear()
+            pressed_rows.update(rows)
+            refresh_cmds()
 
     def taken_buttons(skip):
         taken = {(b["device"]["id"], b["button"]) for n, b in config["bindings"].items() if b and n in mb.PADDLES}
@@ -740,16 +836,15 @@ def run_app():
         cmd_cap["stop"] = cmd_cap["key"] = None
         for b in cmd_set.values():
             b.state(["!disabled"])
-        style_bar(cmd_bar, cmd_msg, cmd_cancel, False)
         label = mb.COMMAND_BY_KEY[key][1]
         if found:
             config["commands"][key] = mb.check_binding(key, {"device": mb.device_ref(found[0]), "button": found[1]})
             save_all(note=False)
-            cmd_msg.set("%s: %s, %s  (saved)" % (label, found[0].name, mb.button_name(found[1])))
+            dock.result(True, "%s: %s saved" % (label, mb.button_name(found[1])), found[0].name)
             print("Wheel button for %s: %s, %s" % (label, found[0].name, mb.button_name(found[1])))
             engine.command(lambda e: setattr(e, "rebind", True))
         else:
-            cmd_msg.set("%s not changed (no new button press seen)." % label)
+            dock.result(False, "%s: not changed" % label, "No new button was pressed.")
         refresh_cmds()
         engine.command(lambda e: setattr(e, "paused", False))
 
@@ -761,10 +856,8 @@ def run_app():
         cmd_cap["stop"], cmd_cap["key"] = stop, key
         for b in cmd_set.values():
             b.state(["disabled"])
-        style_bar(cmd_bar, cmd_msg, cmd_cancel, True)
         refresh_cmds()
-        cmd_msg.set("%s: press the wheel button (or turn the knob / push the switch) now..." %
-                    mb.COMMAND_BY_KEY[key][1])
+        dock.wait_for(mb.COMMAND_BY_KEY[key][1])
         taken = taken_buttons(key)
 
         def work():
@@ -779,33 +872,38 @@ def run_app():
         refresh_cmds()
         save_all(note=False)
         engine.command(lambda e: setattr(e, "rebind", True))
-        cmd_msg.set("%s cleared (saved)." % mb.COMMAND_BY_KEY[key][1])
+        dock.result(True, "%s: button removed" % mb.COMMAND_BY_KEY[key][1])
 
     for c in range(2):
-        col = ui.box(wbt, ui.SCREEN, relx=.5 * c, x=7 if c else 18, y=70, relwidth=.5, width=-25, height=24 + pitch * per_col)
+        col = ui.box(wbt, ui.SCREEN, relx=.5 * c, x=7 if c else 18, y=44, relwidth=.5, width=-25, height=26 + pitch * per_col)
         head = ui.box(col, ui.STRIP, left=ui.GOLD_EDGE, x=0, y=0, relwidth=1, height=24)
         ui.caps(head, "Function", spacing=1).place(x=13, y=3)
-        ui.caps(head, "Bound button", ui.MUTED, spacing=1).place(relx=.4356, y=3)
+        ui.caps(head, "Bound button", ui.MUTED, spacing=1).place(relx=.36, y=3)
         ui.caps(head, "Actions", ui.MUTED, spacing=1).place(relx=1, x=-5, y=3, anchor="ne")
         for i, (key, label, _number, _repeat) in enumerate(mb.COMMANDS[c * per_col:(c + 1) * per_col]):
-            row = ui.box(col, ui.STAT, left=ui.STAT, x=0, y=26 + pitch * i, relwidth=1, height=pitch - 2)
+            row = ui.box(col, ui.STAT, left=ui.STAT, border=ui.STAT, x=0, y=26 + pitch * i, relwidth=1, height=pitch - 2)
             name = ui.label(row, label, anchor="w")
-            name.place(x=13, y=6, relwidth=.4356, width=-15, height=18)
+            name.place(x=20, y=4, relwidth=.36, width=-22, height=18)
             cmd_desc[key] = tk.StringVar()
             value = ui.label(row, cmd_desc[key], ui.font("mono", 12), ui.MUTED, anchor="w")
-            value.place(relx=.4356, y=6, relwidth=.5644, width=-118, height=18)
+            value.place(relx=.36, y=4, relwidth=.64, width=-152, height=18)
             b = ui.Button(row, "Set", lambda k=key: start_cmd(k), "small")
-            b.place(relx=1, x=-113, y=3, width=48, height=24)
+            b.place(relx=1, x=-113, y=2, width=48, height=22)
             cmd_set[key] = b
             b2 = ui.Button(row, "Clear", lambda k=key: clear_cmd(k), "small")
-            b2.place(relx=1, x=-59, y=3, width=54, height=24)
-            cmd_rows[key] = (row, name, value, (b, b2))
-    cmd_bar = ui.box(wbt, ui.STRIP, left=ui.GREY_EDGE, border=ui.STRIP, x=18, y=534, relwidth=1, width=-36, height=40)
-    cmd_cancel = ui.Button(cmd_bar, "Cancel", lambda: cmd_cap["stop"] and cmd_cap["stop"].set())
-    cmd_cancel.place(x=14, y=5, width=92, height=28)
-    cmd_msg = ui.FitLabel(cmd_bar, [ui.font("mono", 13), ui.font("mono", 12)], ui.GOLD_TEXT)
-    cmd_msg.place(x=120, y=3, relwidth=1, width=-134, height=32)
-    style_bar(cmd_bar, cmd_msg, cmd_cancel, False)
+            b2.place(relx=1, x=-59, y=2, width=54, height=22)
+            arrow = tk.Canvas(row, bd=0, highlightthickness=0)
+            arrow.create_polygon(1, 3, 8, 8, 1, 13, fill=ui.OK_TEXT)
+            badge = ui.label(row, "", ui.font("ui", 12), ui.OK_TEXT, bg=ui.DEEP)
+            cmd_rows[key] = (row, name, value, (b, b2), arrow, badge)
+
+    def cancel_cmd(_event=None):
+        if cmd_cap["stop"] is not None:
+            cmd_cap["stop"].set()
+
+    dock = bridge_live.LiveDock(wbt, cancel_cmd)
+    dock.place(x=18, y=466, relwidth=1, width=-36, height=dock.HEIGHT)
+    root.bind("<Escape>", cancel_cmd, add="+")
     refresh_cmds()
 
     # ---------------- Log tab
@@ -878,6 +976,13 @@ def run_app():
         ffb_dev.set("Version %s    Device: %s    State: %s    Force now: %+.0f %%" % (
             mb.APP_VERSION, s["ffb_device"] or "-", s["ffb_state"] or "-", s["ffb_level"] * 100))
         dz_text.set("Compensation %.3f  (%s)" % (s["dz"], "auto" if s["dz_auto"] else "manual"))
+        watching = win.current is wbt and root.state() != "iconic"
+        if watching != engine.watch.on:
+            engine.watch.on = watching
+            dock.presses.reset()
+            engine.watch.events.clear()
+        if watching:
+            show_presses()
         if updater.ready and not shown.get("update"):
             shown["update"] = True
             win.notice("Restart to get %s" % updater.ready, update_now)
@@ -894,6 +999,7 @@ def run_app():
         if cmd_cap["stop"] is not None:
             cmd_cap["stop"].set()
         footer.set("Stopping...")
+        root.title(APP_TITLE + " - closing")           # a copy opened now waits for this one instead of showing it
         root.update_idletasks()
         engine.stop()
         save_all(note=False)

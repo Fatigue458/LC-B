@@ -84,6 +84,8 @@ COMMANDS = (
     ("seat_down", "Seat down", 7, True),
     ("seat_forward", "Seat forward", 8, True),
     ("seat_back", "Seat back", 9, True),
+    ("seat_left", "Seat left", 27, True),
+    ("seat_right", "Seat right", 28, True),
     ("tc_long_up", "TC long +", 10, True),
     ("tc_long_down", "TC long -", 11, True),
     ("tc_lat_up", "TC lat +", 12, True),
@@ -234,7 +236,7 @@ JOY_POV_CENTERED = 0xFFFF
 AXIS_CAPS_BITS = (0, 0, 1, 2, 4, 8)  # JOYCAPS_HASZ / HASR / HASU / HASV (X and Y always exist)
 MOZA_VENDOR_ID = 0x346E
 LOGITECH_VENDOR_ID = 0x046D
-APP_VERSION = "1.6.2"          # keep in step with Installer/LegendaryCard-Bridge.iss
+APP_VERSION = "1.6.3"          # keep in step with Installer/LegendaryCard-Bridge.iss
 OEM_NAME_KEY = r"System\CurrentControlSet\Control\MediaProperties\PrivateProperties\Joystick\OEM"
 
 RETRY_S = 2.0            # how often to look again for a missing controller

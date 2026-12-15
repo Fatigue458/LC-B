@@ -34,6 +34,9 @@ front and rear anti-roll bar +/-, brake bias +/-, ABS on/off, ABS +/- (the safet
 night) and the pit limiter (60 km/h) on/off. They work while you sit in the car with SIM WHEEL on; +/- buttons repeat while held, and the car's screen shows
 the new value.
 
+"Live wheel input" at the bottom of that tab shows every button you press, with its number and its
+function - or that it is still free. The app can only be open once: opening it again shows the open window.
+
 
 FORCE FEEDBACK EFFECTS
 ----------------------

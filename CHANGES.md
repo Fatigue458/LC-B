@@ -1,3 +1,9 @@
+**1.6.3**
+
+- New on the Wheel buttons tab: **Live wheel input** shows every button you press on your wheel, also without sitting in a car: its number, its function, or that it is still free. Its row in the list turns green, quick knob turns are counted (x3), and the last three buttons stay listed.
+- New wheel buttons: **Seat left** and **Seat right** (1 cm steps). They need the newest version of the world.
+- The app can only be open once: opening it again brings the open window to the front.
+
 **1.6.2**
 
 - Fixed: after an update with the **Restart** button, rotary knobs and other wheel buttons above 32 did nothing and there was no force feedback until the app was closed and opened again.
