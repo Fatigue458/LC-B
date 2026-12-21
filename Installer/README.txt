@@ -30,7 +30,7 @@ WHEEL BUTTONS
 -------------
 The Wheel buttons tab puts car functions on your wheel's buttons: click "Set", then press
 the button. You can map everything on the car's button box, TC long / lat / power +/-,
-front and rear anti-roll bar +/-, brake bias +/-, ABS on/off, ABS +/- (the safety car), flash headlights (only at
+front and rear anti-roll bar +/-, brake bias +/-, brake migration +/-, ABS on/off, ABS +/- (the safety car), flash headlights (only at
 night) and the pit limiter (60 km/h) on/off. They work while you sit in the car with SIM WHEEL on; +/- buttons repeat while held, and the car's screen shows
 the new value.
 

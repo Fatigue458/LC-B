@@ -98,6 +98,8 @@ COMMANDS = (
     ("arb_rear_down", "Rear ARB -", 19, True),
     ("bias_up", "Brake bias + (front)", 20, True),
     ("bias_down", "Brake bias - (rear)", 21, True),
+    ("migration_up", "Brake migration +", 29, True),     # world 2026-12-20: more bias moves rearward as the pedal is let off
+    ("migration_down", "Brake migration -", 30, True),
     ("abs", "ABS on / off", 22, False),
     ("abs_up", "ABS +", 25, True),              # safety car: 12 positions; the other cars: on
     ("abs_down", "ABS -", 26, True),            # towards off
@@ -236,7 +238,7 @@ JOY_POV_CENTERED = 0xFFFF
 AXIS_CAPS_BITS = (0, 0, 1, 2, 4, 8)  # JOYCAPS_HASZ / HASR / HASU / HASV (X and Y always exist)
 MOZA_VENDOR_ID = 0x346E
 LOGITECH_VENDOR_ID = 0x046D
-APP_VERSION = "1.6.3"          # keep in step with Installer/LegendaryCard-Bridge.iss
+APP_VERSION = "1.6.4"          # keep in step with Installer/LegendaryCard-Bridge.iss
 OEM_NAME_KEY = r"System\CurrentControlSet\Control\MediaProperties\PrivateProperties\Joystick\OEM"
 
 RETRY_S = 2.0            # how often to look again for a missing controller
@@ -4581,6 +4583,8 @@ def run_selftest():
           command_frames(1) == [7, 0, 1, 0, 1, 0] and command_frames(22) == [7, 0, 4, 0, 4, 0])
     check("ABS + / - are commands 25 and 26 and repeat while held",
           [COMMAND_BY_KEY[k][2:] for k in ("abs_up", "abs_down")] == [(25, True), (26, True)])
+    check("brake migration + / - are commands 29 and 30 and repeat while held",
+          [COMMAND_BY_KEY[k][2:] for k in ("migration_up", "migration_down")] == [(29, True), (30, True)])
     check("every command fits the world's decoder (symbols 1..6, numbers 1..36, all different)",
           all(1 <= f <= 6 for c in COMMANDS for f in command_frames(c[2])[2::2])
           and len({c[2] for c in COMMANDS}) == len(COMMANDS) and max(c[2] for c in COMMANDS) <= 36)

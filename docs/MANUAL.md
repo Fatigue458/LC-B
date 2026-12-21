@@ -185,7 +185,7 @@ Two more are made by the bridge itself from the car's speed, the surface and the
 The **Wheel buttons** tab puts car functions on buttons of your wheel: click **Set**, press the
 button. Available: everything on the car's button box (reset to pit, exit,
 sim wheel/pad, fit seat, seat up/down/forward/back/left/right), **TC long / TC lat / TC power +/-**,
-**front ARB +/-**, **rear ARB +/-**, **brake bias +/-**, **ABS on/off**, **ABS +/-** (the
+**front ARB +/-**, **rear ARB +/-**, **brake bias +/-**, **brake migration +/-**, **ABS on/off**, **ABS +/-** (the
 safety car's 12 positions; on the other cars + is on and - is off), **flash headlights**
 (night only) and **pit limiter on/off** (these, ABS +/- and seat left/right need the world version that has them). They work while you
 sit in the car in sim-wheel mode; +/- buttons repeat every 0.4 s while held, and the car's screen
